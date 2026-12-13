@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IMO ইমু-সার্ভিস </title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#14182b;--mute:#5a6280;--line:#dde2ef;--acc:#0a8fb3;--accInk:#fff;--warm:#d9730d;--err:#d6322e}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1124;--card:#171b35;--ink:#eef1ff;--mute:#9aa3c7;--line:#2a3058;--acc:#38bde0;--accInk:#06141a;--warm:#f0a04b;--err:#ff7a76}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+header{padding:28px 0 8px}
+h1{font-size:1.9rem;line-height:1.25;margin:0 0 6px;font-weight:700}
+.sub{color:var(--mute);margin:0}
+h2{font-size:1.1rem;margin:28px 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pack{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.pack b{display:block;font-size:1.25rem}
+.pack .p{display:block;margin-top:6px;color:var(--warm);font-weight:700;font-size:1.05rem}
+.pack[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
+label{display:block;margin:14px 0 4px;font-weight:600}
+input{width:100%;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+input:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pay button{padding:12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.pay button[aria-pressed="true"]{border-color:var(--acc)}
+.box{background:var(--card);border:1.5px dashed var(--line);border-radius:12px;padding:12px;margin-top:12px}
+.box strong{color:var(--warm)}
+.go{width:100%;margin-top:20px;padding:15px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer}
+.err{color:var(--err);margin-top:10px;min-height:1.4em}
+.note{color:var(--mute);font-size:.88rem;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Imo ইমু সার্ভিস </h1>
+<p class="sub">Player ID দিয়ে অর্ডার করুন। পেমেন্টের পর হোয়াটসঅ্যাপে কনফার্ম হবে।</p>
+</header>
+
+<h2>মিনিট প্যাক বেছে নিন</h2>
+<div class="grid" id="packs"></div>
+
+<h2>আপনার তথ্য</h2>
+<label for="Imo">Imo Nambar</label>
+<input id="Imo" inputmode="numeric" placeholder="যেমন: 01924034424" autocomplete="off">
+<label for="nm">আপনার নাম</label>
+<input id="nm" placeholder="নাম লিখুন" autocomplete="name">
+
+<h2>পেমেন্ট মাধ্যম</h2>
+<div class="pay" id="pay">
+<button type="button" data-m="bKash" aria-pressed="false">bKash</button>
+<button type="button" data-m="Nagad" aria-pressed="false">Nagad</button>
+</div>
+<div class="box" id="payinfo" hidden></div>
+<label for="trx">Transaction ID (TrxID)</label>
+<input id="trx" placeholder="পেমেন্টের পর পাওয়া TrxID" autocomplete="off">
+
+<div class="err" id="err" role="alert"></div>
+<button class="go" id="go" type="button">হোয়াটসঅ্যাপে অর্ডার পাঠান</button>
+
+<p class="note">আমরা কখনো আপনার পাসওয়ার্ড বা লগইন তথ্য চাই না। শুধু Player ID লাগে। অর্ডারের আগে ID ভালো করে মিলিয়ে নিন, ভুল ID তে পাঠালে ডায়মন্ড ফেরত দেওয়া যাবে না।</p>
+</div>
+
+<script>
+var CONFIG = {
+  whatsapp: "8801335540537",
+  bkash: "01924034424",
+  nagad: "01924034424",
+  packs: [
+    ["২ মিনিট", 22],
+    ["১০ মিনিট", 100],
+    ["২০ মিনিট", 200],
+    ["৩০ মিনিট", 300],
+    ["৪০ মিনিট", 400],
+    ["৬০ মিনিট", 800],
+  ]
+};
+
+var sel = null, method = null;
+var $ = function (i) { return document.getElementById(i); };
+function bn(n) { return String(n).replace(/\d/g, function (d) { return "০১২৩৪৫৬৭৮৯"[d]; }); }
+
+var packsEl = $("packs");
+CONFIG.packs.forEach(function (p, i) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "pack";
+  b.setAttribute("aria-pressed", "false");
+  b.innerHTML = "<b></b><span class='p'></span>";
+  b.querySelector("b").textContent = p[0];
+  b.querySelector(".p").textContent = "৳ " + bn(p[1]);
+  b.addEventListener("click", function () {
+    sel = i;
+    var all = packsEl.children;
+    for (var k = 0; k < all.length; k++) all[k].setAttribute("aria-pressed", k === i ? "true" : "false");
+    showPay();
+  });
+  packsEl.appendChild(b);
+});
+
+var payBtns = $("pay").querySelectorAll("button");
+for (var j = 0; j < payBtns.length; j++) {
+  payBtns[j].addEventListener("click", function () {
+    method = this.getAttribute("data-m");
+    for (var k = 0; k < payBtns.length; k++) payBtns[k].setAttribute("aria-pressed", payBtns[k] === this ? "true" : "false");
+    showPay();
+  });
+}
+
+function showPay() {
+  var box = $("payinfo");
+  if (!method) { box.hidden = true; return; }
+  var num = method === "bKash" ? CONFIG.bkash : CONFIG.nagad;
+  var amt = sel === null ? "প্যাক বেছে নিন" : "৳ " + bn(CONFIG.packs[sel][1]);
+  box.hidden = false;
+  box.innerHTML = method + " (Send Money) নম্বর: <strong></strong><br>পরিমাণ: <strong></strong>";
+  var s = box.querySelectorAll("strong");
+  s[0].textContent = num;
+  s[1].textContent = amt;
+}
+
+$("go").addEventListener("click", function () {
+  var uid = $("uid").value.replace(/\D/g, "");
+  var nm = $("nm").value.trim();
+  var trx = $("trx").value.trim();
+  var err = $("err");
+  err.textContent = "";
+  if (sel === null) { err.textContent = "মিনিট প্যাক বেছে নিন।"; return; }
+  if (uid.length < 6) { err.textContent = "সঠিক ইমু নাম্বার দিন।"; return; }
+  if (!nm) { err.textContent = "আপনার নাম লিখুন।"; return; }
+  if (!method) { err.textContent = "পেমেন্ট মাধ্যম বেছে নিন।"; return; }
+  if (trx.length < 6) { err.textContent = "পেমেন্টের TrxID দিন।"; return; }
+  var p = CONFIG.packs[sel];
+  var msg = "নতুন অর্ডার\n" +
+    "প্যাক: " + p[0] + "\n" +
+    "দাম: ৳" + p[1] + "\n" +
+    "Player ID: " + uid + "\n" +
+    "নাম: " + nm + "\n" +
+    "পেমেন্ট: " + method + "\n" +
+    "TrxID: " + trx;
+  window.location.href = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg);
+});
+</script>
+</body>
+</html>
